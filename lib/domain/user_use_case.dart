@@ -4,5 +4,5 @@ import 'package:esme2526/models/user.dart';
 class UserUseCase {
   final UserRepositoryInterface _userRepository =  UserRepositoryInterface.instance;
 
-  User getUser() => _userRepository.getUser();
+  Future<User> getUser() => _userRepository.getUser();
 }

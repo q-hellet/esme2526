@@ -7,5 +7,6 @@ abstract class UserRepositoryInterface {
 
   static UserRepositoryInterface get instance => _instance;
 
-  User getUser();
+  Future<User> getUser();
+  Future<void> saveUser(User user);
 }
