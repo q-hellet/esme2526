@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:uuid/uuid.dart';
 
 import 'package:esme2526/datas/bet_repository_hive.dart';
 import 'package:esme2526/datas/user_repository_interface.dart';
@@ -8,37 +9,33 @@ import 'package:esme2526/models/wallet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class UserRepository implements UserRepositoryInterface {
+  static const String _currentUserIdKey = 'current_user_id';
+  static const String _userIdsListKey = 'user_ids_list';
+  final _uuid = const Uuid();
   @override
   Future<User> getUser() async {
     SharedPreferences prefs = await SharedPreferences.getInstance();
-
-    // Check if user data exists
-    final userId = prefs.getString('user');
-
-    if (userId == null) {
-      // No user data exists, create and save initial user
-      final initialUser = User(
-        id: "1",
-        imgProfilUrl: "https://assets.codepen.io/1477099/internal/avatars/users/default.png",
-        name: "John Doe",
-        wallet: Wallet(id: "1", tokens: 100),
-        inProgressBets: [],
-        completedBets: [],
-        canceledBets: [],
-        wishlistedBets: [],
-      );
-      await saveUser(initialUser);
-      return initialUser;
+    final currentUserId = prefs.getString(_currentUserIdKey);
+    
+    if (currentUserId == null) {
+      throw Exception('Aucun utilisateur connecté');
     }
+    
+    return getUserById(currentUserId);
+  }
 
-    // User data exists, load from SharedPreferences
-    final imgProfilUrl = prefs.getString('imgProfilUrl') ?? "";
-    final name = prefs.getString('name') ?? "";
-    final walletJson = prefs.getString('wallet');
-    final inProgressBetIds = prefs.getStringList('inProgressBets') ?? [];
-    final completedBetIds = prefs.getStringList('completedBets') ?? [];
-    final canceledBetIds = prefs.getStringList('canceledBets') ?? [];
-    final wishlistedBetIds = prefs.getStringList('wishlistedBets') ?? [];
+  @override
+  Future<User> getUserById(String userId) async {
+    SharedPreferences prefs = await SharedPreferences.getInstance();
+
+    // Charger les données utilisateur avec préfixe userId
+    final imgProfilUrl = prefs.getString('${userId}_imgProfilUrl') ?? '😀';
+    final name = prefs.getString('${userId}_name') ?? "";
+    final walletJson = prefs.getString('${userId}_wallet');
+    final inProgressBetIds = prefs.getStringList('${userId}_inProgressBets') ?? [];
+    final completedBetIds = prefs.getStringList('${userId}_completedBets') ?? [];
+    final canceledBetIds = prefs.getStringList('${userId}_canceledBets') ?? [];
+    final wishlistedBetIds = prefs.getStringList('${userId}_wishlistedBets') ?? [];
 
     // Parse wallet
     Wallet wallet;
@@ -46,7 +43,7 @@ class UserRepository implements UserRepositoryInterface {
       final walletMap = jsonDecode(walletJson) as Map<String, dynamic>;
       wallet = Wallet.fromJson(walletMap);
     } else {
-      wallet = Wallet(id: "1", tokens: 100);
+      wallet = Wallet(id: userId, tokens: 1000);
     }
 
     // Get bet objects from repository
@@ -71,15 +68,84 @@ class UserRepository implements UserRepositoryInterface {
   }
 
   @override
+  Future<bool> isNameTaken(String name) async {
+    final prefs = await SharedPreferences.getInstance();
+    final userIdsList = prefs.getStringList(_userIdsListKey) ?? [];
+    final nameLower = name.trim().toLowerCase();
+    if (nameLower.isEmpty) return false;
+    for (final userId in userIdsList) {
+      final existingName = prefs.getString('${userId}_name') ?? '';
+      if (existingName.trim().toLowerCase() == nameLower) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  @override
+  Future<User> createUser({
+    required String name,
+    String? imgProfilUrl,
+    int initialTokens = 1000,
+  }) async {
+    if (await isNameTaken(name)) {
+      throw Exception('Ce pseudo est déjà utilisé');
+    }
+    // Générer un ID unique
+    final userId = _uuid.v4();
+    
+    final newUser = User(
+      id: userId,
+      imgProfilUrl: imgProfilUrl ?? '😀',
+      name: name,
+      wallet: Wallet(id: userId, tokens: initialTokens),
+      inProgressBets: [],
+      completedBets: [],
+      canceledBets: [],
+      wishlistedBets: [],
+    );
+    
+    await saveUser(newUser);
+    
+    // Ajouter l'ID à la liste des utilisateurs
+    SharedPreferences prefs = await SharedPreferences.getInstance();
+    final userIdsList = prefs.getStringList(_userIdsListKey) ?? [];
+    if (!userIdsList.contains(userId)) {
+      userIdsList.add(userId);
+      await prefs.setStringList(_userIdsListKey, userIdsList);
+    }
+    
+    return newUser;
+  }
+
+  @override
   Future<void> saveUser(User user) async {
     SharedPreferences prefs = await SharedPreferences.getInstance();
-    prefs.setString('user', user.id);
-    prefs.setString('imgProfilUrl', user.imgProfilUrl);
-    prefs.setString('name', user.name);
-    prefs.setString('wallet', jsonEncode(user.wallet.toJson()));
-    prefs.setStringList('inProgressBets', user.inProgressBets.map((bet) => bet.id).toList());
-    prefs.setStringList('completedBets', user.completedBets.map((bet) => bet.id).toList());
-    prefs.setStringList('canceledBets', user.canceledBets.map((bet) => bet.id).toList());
-    prefs.setStringList('wishlistedBets', user.wishlistedBets.map((bet) => bet.id).toList());
+    
+    // Sauvegarder avec préfixe userId pour supporter plusieurs utilisateurs
+    prefs.setString('${user.id}_imgProfilUrl', user.imgProfilUrl);
+    prefs.setString('${user.id}_name', user.name);
+    prefs.setString('${user.id}_wallet', jsonEncode(user.wallet.toJson()));
+    prefs.setStringList('${user.id}_inProgressBets', user.inProgressBets.map((bet) => bet.id).toList());
+    prefs.setStringList('${user.id}_completedBets', user.completedBets.map((bet) => bet.id).toList());
+    prefs.setStringList('${user.id}_canceledBets', user.canceledBets.map((bet) => bet.id).toList());
+    prefs.setStringList('${user.id}_wishlistedBets', user.wishlistedBets.map((bet) => bet.id).toList());
+    
+    // Définir comme utilisateur actuel
+    prefs.setString(_currentUserIdKey, user.id);
+  }
+
+  @override
+  Future<void> clearCurrentUser() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_currentUserIdKey);
+  }
+
+  @override
+  Future<void> addTokensToUser(String userId, int tokens) async {
+    final user = await getUserById(userId);
+    final newWallet = Wallet(id: user.wallet.id, tokens: user.wallet.tokens + tokens);
+    final updatedUser = user.copyWith(wallet: newWallet);
+    await saveUser(updatedUser);
   }
 }

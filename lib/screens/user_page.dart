@@ -1,11 +1,7 @@
-import 'dart:math';
-
-import 'package:esme2526/datas/bet_repository_hive.dart';
-import 'package:esme2526/domain/bet_use_case.dart';
 import 'package:esme2526/domain/user_use_case.dart';
-import 'package:esme2526/models/bet.dart';
 import 'package:esme2526/models/user.dart';
-import 'package:esme2526/screens/home_page/home_page.dart';
+import 'package:esme2526/screens/bet_discovery_page.dart';
+import 'package:esme2526/screens/games_page.dart';
 import 'package:esme2526/screens/profile_widget.dart';
 import 'package:esme2526/screens/user_bets_page.dart';
 import 'package:flutter/material.dart';
@@ -35,35 +31,51 @@ class _UserPageState extends State<UserPage> {
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return Scaffold(
-            appBar: AppBar(title: const Text('Loading...'), backgroundColor: Colors.white),
+            appBar: AppBar(title: const Text('Chargement...'), backgroundColor: Colors.white),
             body: const Center(child: CircularProgressIndicator()),
           );
         }
 
         if (snapshot.hasError) {
           return Scaffold(
-            appBar: AppBar(title: const Text('Error'), backgroundColor: Colors.white),
-            body: Center(child: Text('Error: ${snapshot.error}')),
+            appBar: AppBar(title: const Text('Erreur'), backgroundColor: Colors.white),
+            body: Center(child: Text('Erreur : ${snapshot.error}')),
           );
         }
 
         final user = snapshot.data!;
 
         return Scaffold(
-          appBar: AppBar(title: Text(user.name), backgroundColor: Colors.white),
-          body: _getBody(_selectedIndex, user),
-          floatingActionButton: FloatingActionButton(
-            onPressed: () async {
-              List<Bet> bets = await BetUseCase().getBets();
-              Bet randomBet = bets[Random().nextInt(bets.length)];
-
-              BetRepositoryHive().saveBets([randomBet]);
-            },
-            child: Icon(Icons.add),
+          appBar: AppBar(
+            backgroundColor: Colors.white,
+            title: Text(user.name),
+            actions: [
+              Padding(
+                padding: const EdgeInsets.only(right: 16),
+                child: Center(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.token, color: Colors.amber.shade700, size: 22),
+                      const SizedBox(width: 6),
+                      Text(
+                        '${user.wallet.tokens}',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.amber.shade900,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
+          body: _getBody(_selectedIndex, user),
           bottomNavigationBar: BottomNavigationBar(
             type: BottomNavigationBarType.fixed,
-            backgroundColor: Colors.deepPurple,
+            backgroundColor: const Color(0xFF1A237E),
             selectedItemColor: Colors.white,
             unselectedItemColor: Colors.white.withOpacity(.60),
             selectedFontSize: 14,
@@ -74,11 +86,16 @@ class _UserPageState extends State<UserPage> {
               setState(() {
                 _selectedIndex = value;
               });
+              // Rafraîchir les jetons après le changement d'onglet (en dehors de setState)
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                _refreshUser();
+              });
             },
             items: [
-              BottomNavigationBarItem(label: 'Home', icon: Icon(Icons.home)),
-              BottomNavigationBarItem(label: 'Bets', icon: Icon(Icons.sports_esports)),
-              BottomNavigationBarItem(label: 'Profile', icon: Icon(Icons.person)),
+              BottomNavigationBarItem(label: 'Paris', icon: Icon(Icons.style)),
+              BottomNavigationBarItem(label: 'Mes paris', icon: Icon(Icons.sports_esports)),
+              BottomNavigationBarItem(label: 'Jeux', icon: Icon(Icons.casino)),
+              BottomNavigationBarItem(label: 'Profil', icon: Icon(Icons.person)),
             ],
           ),
         );
@@ -86,16 +103,24 @@ class _UserPageState extends State<UserPage> {
     );
   }
 
+  void _refreshUser() {
+    setState(() {
+      _userFuture = UserUseCase().getUser();
+    });
+  }
+
   Widget _getBody(int index, User user) {
     switch (index) {
       case 0:
-        return HomePage();
+        return BetDiscoveryPage(onBetPlaced: _refreshUser);
       case 1:
-        return UserBetsPage();
+        return UserBetsPage(user: user);
       case 2:
-        return ProfileWidget(user: user);
+        return GamesPage(onTokensUpdated: _refreshUser);
+      case 3:
+        return ProfileWidget(user: user, onProfileSaved: _refreshUser);
       default:
-        return const Center(child: Text('Home'));
+        return const Center(child: Text('Accueil'));
     }
   }
 }

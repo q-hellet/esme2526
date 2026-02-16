@@ -1,21 +1,30 @@
 import 'package:esme2526/datas/user_repository_interface.dart';
+import 'package:esme2526/domain/card_auth_use_case.dart';
 import 'package:esme2526/models/user.dart';
+import 'package:esme2526/screens/login_page.dart';
+import 'package:esme2526/screens/show_my_qr_page.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 class ProfileWidget extends StatefulWidget {
   final User user;
+  final VoidCallback? onProfileSaved;
 
-  const ProfileWidget({super.key, required this.user});
+  const ProfileWidget({super.key, required this.user, this.onProfileSaved});
 
   @override
   State<ProfileWidget> createState() => _ProfileWidgetState();
 }
 
+/// Emojis proposés pour la photo de profil (cliquer sur l'avatar pour choisir).
+const List<String> _profileEmojis = [
+  '😀', '😎', '🥳', '😊', '🤩', '😇', '🧑', '👩', '👨', '👧', '👦',
+  '🦊', '🐶', '🐱', '🦁', '🐻', '🐼', '🐨', '🦄', '🐸', '🐵',
+  '⚽', '🎮', '🎯', '🎸', '🎨', '🔥', '⭐', '❤️', '👍', '🏆',
+];
+
 class _ProfileWidgetState extends State<ProfileWidget> {
   late TextEditingController _nameController;
-  late TextEditingController _imgUrlController;
-  late TextEditingController _tokensController;
+  late String _selectedEmoji;
   final _formKey = GlobalKey<FormState>();
   bool _isSaving = false;
 
@@ -23,16 +32,80 @@ class _ProfileWidgetState extends State<ProfileWidget> {
   void initState() {
     super.initState();
     _nameController = TextEditingController(text: widget.user.name);
-    _imgUrlController = TextEditingController(text: widget.user.imgProfilUrl);
-    _tokensController = TextEditingController(text: widget.user.wallet.tokens.toString());
+    _selectedEmoji = _profileEmojis.contains(widget.user.imgProfilUrl)
+        ? widget.user.imgProfilUrl
+        : _profileEmojis.first;
   }
 
   @override
   void dispose() {
     _nameController.dispose();
-    _imgUrlController.dispose();
-    _tokensController.dispose();
     super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(covariant ProfileWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.user.id != oldWidget.user.id) return;
+    bool changed = false;
+    if (widget.user.imgProfilUrl != oldWidget.user.imgProfilUrl) {
+      _selectedEmoji = _profileEmojis.contains(widget.user.imgProfilUrl)
+          ? widget.user.imgProfilUrl
+          : _profileEmojis.first;
+      changed = true;
+    }
+    if (widget.user.name != oldWidget.user.name && _nameController.text != widget.user.name) {
+      _nameController.text = widget.user.name;
+      changed = true;
+    }
+    if (changed) setState(() {});
+  }
+
+  void _showEmojiPicker() {
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (context) => Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Choisir une photo de profil',
+              style: Theme.of(context).textTheme.titleLarge,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              alignment: WrapAlignment.center,
+              children: _profileEmojis.map((emoji) {
+                final selected = emoji == _selectedEmoji;
+                return GestureDetector(
+                  onTap: () {
+                    setState(() => _selectedEmoji = emoji);
+                    Navigator.of(context).pop();
+                  },
+                  child: Container(
+                    width: 56,
+                    height: 56,
+                    decoration: BoxDecoration(
+                      color: selected ? Theme.of(context).colorScheme.primaryContainer : Colors.grey.shade200,
+                      shape: BoxShape.circle,
+                      border: selected ? Border.all(color: Theme.of(context).colorScheme.primary, width: 3) : null,
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(emoji, style: const TextStyle(fontSize: 32)),
+                  ),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 16),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _saveUser() async {
@@ -47,18 +120,18 @@ class _ProfileWidgetState extends State<ProfileWidget> {
     try {
       final updatedUser = widget.user.copyWith(
         name: _nameController.text.trim(),
-        imgProfilUrl: _imgUrlController.text.trim(),
-        wallet: widget.user.wallet.copyWith(tokens: int.parse(_tokensController.text.trim())),
+        imgProfilUrl: _selectedEmoji,
       );
 
       await UserRepositoryInterface.instance.saveUser(updatedUser);
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profile saved successfully!')));
+        widget.onProfileSaved?.call();
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profil enregistré avec succès !')));
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error saving profile: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erreur lors de l\'enregistrement : $e')));
       }
     } finally {
       if (mounted) {
@@ -78,72 +151,86 @@ class _ProfileWidgetState extends State<ProfileWidget> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Profile Image Preview
+            // Photo de profil (clic = choisir un emoji)
             Center(
               child: Column(
                 children: [
-                  CircleAvatar(
-                    backgroundImage: NetworkImage(_imgUrlController.text),
-                    radius: 50,
-                    onBackgroundImageError: (_, __) {},
-                    child: _imgUrlController.text.isEmpty ? const Icon(Icons.person, size: 50) : null,
+                  GestureDetector(
+                    onTap: _showEmojiPicker,
+                    child: CircleAvatar(
+                      radius: 50,
+                      backgroundColor: Colors.grey.shade300,
+                      child: Text(
+                        _selectedEmoji,
+                        style: const TextStyle(fontSize: 48),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Appuyez pour changer',
+                    style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
                   ),
                   const SizedBox(height: 16),
                 ],
               ),
             ),
 
-            // Name Field
+            // Pseudo
             TextFormField(
               controller: _nameController,
-              decoration: const InputDecoration(labelText: 'Name', border: OutlineInputBorder(), prefixIcon: Icon(Icons.person)),
+              decoration: const InputDecoration(labelText: 'Pseudo', border: OutlineInputBorder(), prefixIcon: Icon(Icons.person)),
               validator: (value) {
                 if (value == null || value.trim().isEmpty) {
-                  return 'Please enter a name';
+                  return 'Veuillez entrer un pseudo';
                 }
                 return null;
               },
             ),
             const SizedBox(height: 16),
 
-            // Image URL Field
-            TextFormField(
-              controller: _imgUrlController,
-              decoration: const InputDecoration(labelText: 'Profile Image URL', border: OutlineInputBorder(), prefixIcon: Icon(Icons.image)),
-              onChanged: (value) {
-                setState(() {}); // Update avatar preview
-              },
-              validator: (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return 'Please enter an image URL';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 16),
-
-            // Wallet Tokens Field
-            TextFormField(
-              controller: _tokensController,
-              decoration: const InputDecoration(
-                labelText: 'Wallet Tokens',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.account_balance_wallet),
+            // Jetons (affichage seul, non modifiable)
+            ListTile(
+              leading: Icon(Icons.token, color: Colors.amber.shade700),
+              title: const Text('Jetons'),
+              subtitle: Text(
+                '${widget.user.wallet.tokens} jetons (non modifiable)',
+                style: TextStyle(color: Colors.grey.shade600),
               ),
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              validator: (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return 'Please enter token amount';
-                }
-                final tokens = int.tryParse(value.trim());
-                if (tokens == null || tokens < 0) {
-                  return 'Please enter a valid positive number';
-                }
-                return null;
-              },
+              dense: true,
             ),
             const SizedBox(height: 24),
+
+            // Afficher mon QR
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () async {
+                  final cardId = await CardAuthUseCase().getCardIdForUser(widget.user.id);
+                  if (!context.mounted) return;
+                  if (cardId == null) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Aucune carte QR associée à ce compte.'),
+                        duration: Duration(seconds: 3),
+                      ),
+                    );
+                    return;
+                  }
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (context) => ShowMyQrPage(
+                        cardId: cardId,
+                        isAfterRegistration: false,
+                      ),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.qr_code),
+                label: const Text('Afficher mon QR (connexion / validation paris)'),
+              ),
+            ),
+            const SizedBox(height: 16),
 
             // Save Button
             SizedBox(
@@ -152,7 +239,55 @@ class _ProfileWidgetState extends State<ProfileWidget> {
                 onPressed: _isSaving ? null : _saveUser,
                 child: _isSaving
                     ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Text('Save Profile'),
+                    : const Text('Enregistrer le profil'),
+              ),
+            ),
+            const SizedBox(height: 24),
+
+            // Déconnexion
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () async {
+                  final confirm = await showDialog<bool>(
+                    context: context,
+                    builder: (context) => AlertDialog(
+                      title: const Text('Déconnexion'),
+                      content: const Text(
+                        'Voulez-vous vraiment vous déconnecter ?',
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.of(context).pop(false),
+                          child: const Text('Annuler'),
+                        ),
+                        TextButton(
+                          onPressed: () => Navigator.of(context).pop(true),
+                          style: TextButton.styleFrom(foregroundColor: Colors.red),
+                          child: const Text('Déconnexion'),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (confirm != true || !context.mounted) return;
+                  await UserRepositoryInterface.instance.clearCurrentUser();
+                  if (!context.mounted) return;
+                  Navigator.of(context).pushAndRemoveUntil(
+                    MaterialPageRoute(builder: (context) => const LoginPage()),
+                    (route) => false,
+                  );
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Vous êtes déconnecté.')),
+                    );
+                  }
+                },
+                icon: const Icon(Icons.logout),
+                label: const Text('Déconnexion'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.red,
+                  side: const BorderSide(color: Colors.red),
+                ),
               ),
             ),
           ],

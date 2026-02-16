@@ -4,12 +4,14 @@
 
 import 'package:hive_ce/hive.dart';
 import 'package:esme2526/hive/hive_adapters.dart';
+import 'package:esme2526/models/nfc_card_mapping.dart';
 
 extension HiveRegistrar on HiveInterface {
   void registerAdapters() {
     registerAdapter(BetAdapter());
     registerAdapter(DataBetAdapter());
     registerAdapter(UserBetAdapter());
+    registerAdapter(NfcCardMappingAdapter());
   }
 }
 
@@ -18,5 +20,6 @@ extension IsolatedHiveRegistrar on IsolatedHiveInterface {
     registerAdapter(BetAdapter());
     registerAdapter(DataBetAdapter());
     registerAdapter(UserBetAdapter());
+    registerAdapter(NfcCardMappingAdapter());
   }
 }

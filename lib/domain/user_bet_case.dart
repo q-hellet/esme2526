@@ -3,13 +3,14 @@ import 'package:esme2526/models/user_bet.dart';
 
 class UserBetCase {
   Future<void> createUserBet(UserBet userBet) async {
-    //get userbet from repository
-    final List<UserBet> userBets = await UserBetRepositoryHive().getUserBets();
+    final List<UserBet> userBets =
+        await UserBetRepositoryHive().getUserBetsByUserId(userBet.userId);
 
     if (userBets.isNotEmpty) {
-      bool isUserBetAlreadyExists = userBets.map((e) => e.id).contains(userBet.id);
+      final isUserBetAlreadyExists = userBets.map((e) => e.id).contains(userBet.id);
       if (isUserBetAlreadyExists) {
-        // update user bet
+        // update user bet (skip duplicate)
+        return;
       }
     }
 

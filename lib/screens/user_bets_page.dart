@@ -1,32 +1,35 @@
 import 'package:esme2526/datas/user_bet_repository_hive.dart';
+import 'package:esme2526/models/user.dart';
 import 'package:esme2526/models/user_bet.dart';
 import 'package:flutter/material.dart';
 
 class UserBetsPage extends StatelessWidget {
-  const UserBetsPage({super.key});
+  const UserBetsPage({super.key, required this.user});
+
+  final User user;
 
   @override
   Widget build(BuildContext context) {
     final userBetRepository = UserBetRepositoryHive();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('My Bets'), backgroundColor: Colors.white),
+      appBar: AppBar(title: const Text('Mes paris'), backgroundColor: Colors.white),
       body: StreamBuilder<List<UserBet>>(
-        stream: userBetRepository.getUserBetsStream(),
+        stream: userBetRepository.getUserBetsStreamByUserId(user.id),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
 
           if (snapshot.hasError) {
-            return Center(child: Text('Error: ${snapshot.error}'));
+            return Center(child: Text('Erreur : ${snapshot.error}'));
           }
 
           final userBets = snapshot.data ?? [];
 
           if (userBets.isEmpty) {
             return const Center(
-              child: Text('No bets yet', style: TextStyle(fontSize: 18, color: Colors.grey)),
+              child: Text('Aucun pari pour le moment', style: TextStyle(fontSize: 18, color: Colors.grey)),
             );
           }
 
@@ -38,16 +41,16 @@ class UserBetsPage extends StatelessWidget {
                 margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 child: ListTile(
                   contentPadding: const EdgeInsets.all(16),
-                  title: Text('Bet ID: ${userBet.betId}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                  title: Text('Pari n° ${userBet.betId}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                   subtitle: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const SizedBox(height: 8),
-                      Text('Amount: ${userBet.amount}'),
-                      Text('Odds: ${userBet.odds}'),
-                      Text('Potential Payout: ${userBet.payout.toStringAsFixed(2)}'),
+                      Text('Mise : ${userBet.amount} jetons'),
+                      Text('Cote : ${userBet.odds.toStringAsFixed(2)}'),
+                      Text('Gain potentiel : ${userBet.payout.toStringAsFixed(2)} jetons'),
                       const SizedBox(height: 4),
-                      Text('Created: ${_formatDateTime(userBet.createdAt)}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                      Text('Créé le : ${_formatDateTime(userBet.createdAt)}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
                     ],
                   ),
                   trailing: Icon(Icons.arrow_forward_ios, size: 16, color: Colors.grey[400]),

@@ -21,18 +21,41 @@ class UserBetRepositoryHive implements UserBetRepositoryInterface {
   }
 
   @override
+  Future<List<UserBet>> getUserBetsByUserId(String userId) async {
+    final box = await _userBetsBoxFuture;
+    return box.values.where((b) => b.userId == userId).toList();
+  }
+
+  @override
   Stream<List<UserBet>> getUserBetsStream() async* {
     final box = await _userBetsBoxFuture;
-    // Emit initial list of user bets
     final initialUserBets = box.values.toList();
     yield initialUserBets;
-
-    // Watch for changes and emit updated list
     yield* box
         .watch()
         .asyncMap((event) async {
           await Future.microtask(() {});
           return box.values.toList();
+        })
+        .distinct((prev, next) {
+          if (prev.length != next.length) return false;
+          final prevIds = prev.map((b) => b.id).toSet();
+          final nextIds = next.map((b) => b.id).toSet();
+          return prevIds.length == nextIds.length && prevIds.every((id) => nextIds.contains(id));
+        });
+  }
+
+  @override
+  Stream<List<UserBet>> getUserBetsStreamByUserId(String userId) async* {
+    final box = await _userBetsBoxFuture;
+    List<UserBet> filterByUser(List<UserBet> list) =>
+        list.where((b) => b.userId == userId).toList();
+    yield filterByUser(box.values.toList());
+    yield* box
+        .watch()
+        .asyncMap((event) async {
+          await Future.microtask(() {});
+          return filterByUser(box.values.toList());
         })
         .distinct((prev, next) {
           if (prev.length != next.length) return false;

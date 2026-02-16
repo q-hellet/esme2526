@@ -22,13 +22,17 @@ class BetAdapter extends TypeAdapter<Bet> {
       startTime: fields[4] as DateTime,
       endTime: fields[5] as DateTime,
       dataBet: fields[6] as DataBet,
+      option1Label: numOfFields > 7 ? fields[7] as String? : null,
+      option1Odds: numOfFields > 7 ? (fields[8] as num?)?.toDouble() : null,
+      option2Label: numOfFields > 7 ? fields[9] as String? : null,
+      option2Odds: numOfFields > 7 ? (fields[10] as num?)?.toDouble() : null,
     );
   }
 
   @override
   void write(BinaryWriter writer, Bet obj) {
     writer
-      ..writeByte(7)
+      ..writeByte(11)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -42,7 +46,15 @@ class BetAdapter extends TypeAdapter<Bet> {
       ..writeByte(5)
       ..write(obj.endTime)
       ..writeByte(6)
-      ..write(obj.dataBet);
+      ..write(obj.dataBet)
+      ..writeByte(7)
+      ..write(obj.option1Label)
+      ..writeByte(8)
+      ..write(obj.option1Odds)
+      ..writeByte(9)
+      ..write(obj.option2Label)
+      ..writeByte(10)
+      ..write(obj.option2Odds);
   }
 
   @override
@@ -128,4 +140,41 @@ class UserBetAdapter extends TypeAdapter<UserBet> {
 
   @override
   bool operator ==(Object other) => identical(this, other) || other is UserBetAdapter && runtimeType == other.runtimeType && typeId == other.typeId;
+}
+
+class NfcCardMappingAdapter extends TypeAdapter<NfcCardMapping> {
+  @override
+  final typeId = 3;
+
+  @override
+  NfcCardMapping read(BinaryReader reader) {
+    final numOfFields = reader.readByte();
+    final fields = <int, dynamic>{for (int i = 0; i < numOfFields; i++) reader.readByte(): reader.read()};
+    return NfcCardMapping(
+      cardUserId: fields[0] as String,
+      userAccountId: fields[1] as String,
+      createdAt: fields[2] as DateTime,
+      lastUsedAt: fields[3] as DateTime?,
+    );
+  }
+
+  @override
+  void write(BinaryWriter writer, NfcCardMapping obj) {
+    writer
+      ..writeByte(4)
+      ..writeByte(0)
+      ..write(obj.cardUserId)
+      ..writeByte(1)
+      ..write(obj.userAccountId)
+      ..writeByte(2)
+      ..write(obj.createdAt)
+      ..writeByte(3)
+      ..write(obj.lastUsedAt);
+  }
+
+  @override
+  int get hashCode => typeId.hashCode;
+
+  @override
+  bool operator ==(Object other) => identical(this, other) || other is NfcCardMappingAdapter && runtimeType == other.runtimeType && typeId == other.typeId;
 }

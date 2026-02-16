@@ -8,5 +8,14 @@ abstract class UserRepositoryInterface {
   static UserRepositoryInterface get instance => _instance;
 
   Future<User> getUser();
+  Future<User> getUserById(String userId);
+  Future<bool> isNameTaken(String name);
+  Future<User> createUser({
+    required String name,
+    String? imgProfilUrl,
+    int initialTokens = 1000,
+  });
   Future<void> saveUser(User user);
+  Future<void> clearCurrentUser();
+  Future<void> addTokensToUser(String userId, int tokens);
 }

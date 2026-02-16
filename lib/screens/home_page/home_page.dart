@@ -19,7 +19,7 @@ class _HomePageState extends State<HomePage> {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return Center(child: CircularProgressIndicator());
         } else if (snapshot.hasError) {
-          return Center(child: Text('Error: ${snapshot.error}'));
+          return Center(child: Text('Erreur : ${snapshot.error}'));
         } else if (snapshot.hasData && snapshot.data != null) {
           List<Bet> bets = snapshot.data ?? [];
           return GridView.builder(

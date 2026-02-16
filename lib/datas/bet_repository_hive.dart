@@ -61,4 +61,10 @@ class BetRepositoryHive implements BetRepositoryInterface {
           return prevIds.length == nextIds.length && prevIds.every((id) => nextIds.contains(id));
         });
   }
+
+  @override
+  Future<void> deleteBet(String betId) async {
+    final box = await _betsBox;
+    await box.delete(betId);
+  }
 }
